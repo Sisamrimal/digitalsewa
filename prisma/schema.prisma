@@ -1,0 +1,93 @@
+// This is your Prisma schema file
+generator client {
+  provider = "prisma-client"        // This is the latest (Prisma 7+)
+  output   = "../lib/generated/prisma"   // Keep your custom output
+}
+
+datasource db {
+  provider  = "postgresql"
+ 
+  
+}
+
+model Item {
+  id            String   @id @default(cuid())
+  code          String   @unique
+  name          String
+  category      String
+  unit          String   @default("pcs")
+  purchaseRate  Float
+  sellingRate   Float
+  openingQty    Float    @default(0)
+  currentQty    Float    @default(0)
+  minStock      Float    @default(10)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  purchaseItems PurchaseItem[]
+  saleItems     SaleItem[]
+}
+
+model Supplier {
+  id        String    @id @default(cuid())
+  name      String
+  address   String?
+  phone     String?
+  purchases Purchase[]
+}
+
+model Customer {
+  id      String   @id @default(cuid())
+  name    String
+  address String?
+  phone   String?
+  sales   Sale[]
+}
+
+model Purchase {
+  id          String         @id @default(cuid())
+  date        DateTime       @default(now())
+  billNo      String         @unique
+  supplierId  String
+  supplier    Supplier       @relation(fields: [supplierId], references: [id])
+  totalAmount Float
+  vatAmount   Float          @default(0)
+  grandTotal  Float
+  items       PurchaseItem[]
+  createdAt   DateTime       @default(now())
+}
+
+model PurchaseItem {
+  id          String    @id @default(cuid())
+  purchaseId  String
+  purchase    Purchase  @relation(fields: [purchaseId], references: [id])
+  itemId      String
+  item        Item      @relation(fields: [itemId], references: [id])
+  qty         Float
+  rate        Float
+  total       Float
+}
+
+model Sale {
+  id          String     @id @default(cuid())
+  date        DateTime   @default(now())
+  billNo      String     @unique
+  customerId  String?
+  customer    Customer?  @relation(fields: [customerId], references: [id])
+  totalAmount Float
+  vatAmount   Float      @default(0)
+  grandTotal  Float
+  items       SaleItem[]
+  createdAt   DateTime   @default(now())
+}
+
+model SaleItem {
+  id        String  @id @default(cuid())
+  saleId    String
+  sale      Sale    @relation(fields: [saleId], references: [id])
+  itemId    String
+  item      Item    @relation(fields: [itemId], references: [id])
+  qty       Float
+  rate      Float
+  total     Float
+}
