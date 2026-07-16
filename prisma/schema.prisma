@@ -1,4 +1,4 @@
-// This is your Prisma schema file
+// prisma/schema.prisma
 generator client {
   provider = "prisma-client-js"
 }
@@ -8,84 +8,172 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-model Item {
-  id            String   @id @default(cuid())
-  code          String   @unique
-  name          String
-  category      String
-  unit          String   @default("pcs")
-  purchaseRate  Float
-  sellingRate   Float
-  openingQty    Float    @default(0)
-  currentQty    Float    @default(0)
-  minStock      Float    @default(10)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+model User {
+  id             String    @id @default(cuid())
+  email          String    @unique
+  name           String?
+  role           Role      @default(EMPLOYEE)
+  avatarUrl      String?
+  isActive       Boolean   @default(true)
 
-  purchaseItems PurchaseItem[]
-  saleItems     SaleItem[]
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  // Relations
+  tasksAssigned  Task[]    @relation("TaskAssignee")
+  tasksCreated   Task[]    @relation("TaskCreator")
+  leadsAssigned  Lead[]    @relation("LeadAssignee")
+  leadsCreated   Lead[]    @relation("LeadCreator")
+  clientsCreated Client[]  @relation("ClientCreator")
 }
 
-model Supplier {
-  id        String    @id @default(cuid())
-  name      String
-  address   String?
-  phone     String?
-  purchases Purchase[]
+model Client {
+  id          String   @id @default(cuid())
+  name        String
+  email       String   @unique
+  phone       String?
+  company     String?
+  address     String?
+  status      ClientStatus @default(ACTIVE)
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  createdBy   User?    @relation("ClientCreator", fields: [createdById], references: [id])
+  createdById String?
+
+  leads       Lead[]
+  tasks       Task[]
+  invoices    Invoice[]
 }
 
-model Customer {
-  id      String   @id @default(cuid())
-  name    String
-  address String?
-  phone   String?
-  sales   Sale[]
+model Lead {
+  id           String        @id @default(cuid())
+  name         String
+  email        String
+  phone        String?
+  source       String        // "contact_form", "referral", etc.
+  category     LeadCategory
+  status       LeadStatus    @default(NEW)
+  message      String?
+  consent      Boolean       @default(false)
+
+  clientId     String?
+  client       Client?       @relation(fields: [clientId], references: [id])
+
+  assignedTo   User?         @relation("LeadAssignee", fields: [assignedToId], references: [id])
+  assignedToId String?
+
+  createdBy    User?         @relation("LeadCreator", fields: [createdById], references: [id])
+  createdById  String?
+
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
 }
 
-model Purchase {
-  id          String         @id @default(cuid())
-  date        DateTime       @default(now())
-  billNo      String         @unique
-  supplierId  String
-  supplier    Supplier       @relation(fields: [supplierId], references: [id])
-  totalAmount Float
-  vatAmount   Float          @default(0)
-  grandTotal  Float
-  items       PurchaseItem[]
-  createdAt   DateTime       @default(now())
+model Task {
+  id             String      @id @default(cuid())
+  title          String
+  description    String?
+  status         TaskStatus  @default(TODO)
+  priority       Priority    @default(MEDIUM)
+  dueDate        DateTime?
+
+  estimatedHours Float?
+  actualHours    Float?      @default(0)
+  isBillable     Boolean     @default(true)
+
+  clientId       String?
+  client         Client?     @relation(fields: [clientId], references: [id])
+
+  assignedTo     User?       @relation("TaskAssignee", fields: [assignedToId], references: [id])
+  assignedToId   String?
+
+  createdBy      User?       @relation("TaskCreator", fields: [createdById], references: [id])
+  createdById    String?
+
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  invoiceItems   InvoiceItem[]
 }
 
-model PurchaseItem {
-  id          String    @id @default(cuid())
-  purchaseId  String
-  purchase    Purchase  @relation(fields: [purchaseId], references: [id])
-  itemId      String
-  item        Item      @relation(fields: [itemId], references: [id])
-  qty         Float
-  rate        Float
-  total       Float
+model Invoice {
+  id            String         @id @default(cuid())
+  invoiceNumber String         @unique
+  amount        Float
+  status        InvoiceStatus  @default(DRAFT)
+  dueDate       DateTime
+  paidAt        DateTime?
+
+  clientId      String
+  client        Client         @relation(fields: [clientId], references: [id])
+
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  items         InvoiceItem[]
 }
 
-model Sale {
-  id          String     @id @default(cuid())
-  date        DateTime   @default(now())
-  billNo      String     @unique
-  customerId  String?
-  customer    Customer?  @relation(fields: [customerId], references: [id])
-  totalAmount Float
-  vatAmount   Float      @default(0)
-  grandTotal  Float
-  items       SaleItem[]
-  createdAt   DateTime   @default(now())
+model InvoiceItem {
+  id          String   @id @default(cuid())
+  description String
+  quantity    Int      @default(1)
+  unitPrice   Float
+  amount      Float
+
+  invoiceId   String
+  invoice     Invoice  @relation(fields: [invoiceId], references: [id])
+
+  taskId      String?
+  task        Task?    @relation(fields: [taskId], references: [id])
 }
 
-model SaleItem {
-  id        String  @id @default(cuid())
-  saleId    String
-  sale      Sale    @relation(fields: [saleId], references: [id])
-  itemId    String
-  item      Item    @relation(fields: [itemId], references: [id])
-  qty       Float
-  rate      Float
-  total     Float
+enum Role {
+  ADMIN
+  EMPLOYEE
+  CLIENT
+}
+
+enum ClientStatus {
+  ACTIVE
+  INACTIVE
+  LEAD
+}
+
+enum LeadCategory {
+  TRAINING
+  DIGITAL_MARKETING
+  CONSULTING
+  OTHER
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  QUALIFIED
+  CONVERTED
+  LOST
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  REVIEW
+  DONE
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum InvoiceStatus {
+  DRAFT
+  PENDING
+  PAID
+  OVERDUE
+  CANCELLED
 }
